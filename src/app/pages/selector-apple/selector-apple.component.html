@@ -85,6 +85,14 @@
               <!-- 🚀 CONTROL DE FALLBACK: Si precio_cita viene vacío, muestra un valor base o 'Consultar' -->
               <strong>{{ doc.precio_cita ? (doc.precio_cita | currency: doc.moneda) : 'Consultar' }}</strong>
             </div>
+            @if (doc.acepta_teleconsulta) {
+              <div class="mt-2">
+                <span class="badge bg-success-subtle text-success border border-success rounded-pill px-2 py-1 small">
+                  <i class="fa fa-video-camera me-1"></i>
+                  Online: <strong>{{ doc.precio_teleconsulta > 0 ? (doc.precio_teleconsulta | currency: (doc.moneda || 'USD')) : 'Disponible' }}</strong>
+                </span>
+              </div>
+            }
           </div>
 
           <div class="selection-indicator">
