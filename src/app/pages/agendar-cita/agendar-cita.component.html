@@ -16,7 +16,7 @@
       <i class="fa-solid fa-xmark"></i>
     </button>
   </div>
-<app-loading *ngIf="cargandoAgenda"></app-loading>
+  <app-loading *ngIf="cargandoAgenda"></app-loading>
   <div class="offcanvas-body px-4 pb-5" *ngIf="!cargandoAgenda">
 
     <!-- Alerta informativa de la especialidad -->
@@ -29,6 +29,30 @@
         <p class="mb-0 fw-bold text-dark">{{ DOCTOR.speciality?.name || 'Gastroenterología' }}</p>
       </div>
     </div>
+
+    @if (doctorAceptaOnline) {
+    <div class="my-3 p-3 rounded-3 border bg-light">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <span class="fw-bold small text-dark">Modalidad de Atención *</span>
+        <span class="badge bg-success-subtle text-success border border-success rounded-pill">
+          📹 Consulta Online disponible
+        </span>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm flex-fill fw-semibold py-2"
+          [ngClass]="modalidad === 'presencial' ? 'btn-primary' : 'btn-outline-primary'"
+          (click)="modalidad = 'presencial'">
+          🏥 Presencial
+        </button>
+        <button type="button" class="btn btn-sm flex-fill fw-semibold py-2"
+          [ngClass]="modalidad === 'online' ? 'btn-success' : 'btn-outline-success'" (click)="modalidad = 'online'">
+          📹 Online {{ precioTeleconsultaDoctor > 0 ? '(' + (precioTeleconsultaDoctor | currency: monedaDoctor) + ')' :
+          '' }}
+        </button>
+      </div>
+    </div>
+    }
 
     <!-- FORMULARIO REACTIVO EXPRESS -->
     <form [formGroup]="expressPatientForm" class="apple-form-group d-flex flex-column gap-3">
@@ -69,43 +93,41 @@
 
         <app-loading *ngIf="loading"></app-loading>
         <!-- 3. LISTADO DE SUB-HORARIOS SELECCIONABLES (PÍLDORAS HORIZONTALES CLÍNICAS) -->
-<div class="apple-input-wrapper mb-3 animate__animated animate__fadeIn" *ngIf="!loading">
-  <label class="apple-label fw-bold mb-2 text-primary">3. Selecciona una Hora Disponible *</label>
-  
-  <!-- Contenedor Maestro con nuestra nueva clase flex horizontal -->
-  <div class="apple-hours-pills-container">
-    
-    @for (SEGMENT of segments; track SEGMENT) {
-      @if (!SEGMENT.is_appointment) {
-        
-        <!-- Píldora compacta interactiva -->
-        <div 
-          class="apple-radio-hour-pill animate__animated animate__fadeIn"
-          [class.selected-pill]="selected_segment_hour?.id === SEGMENT.id"
-          (click)="selecSegment(SEGMENT)">
+        <div class="apple-input-wrapper mb-3 animate__animated animate__fadeIn" *ngIf="!loading">
+          <label class="apple-label fw-bold mb-2 text-primary">3. Selecciona una Hora Disponible *</label>
 
-          <!-- Texto de la hora en formato limpio de inicio (ej: 09:15 AM) -->
-          <span class="pill-time-text font-monospace">
-            {{ SEGMENT.format_segment?.format_hour_start || SEGMENT.hora_start || SEGMENT.hour_start?.slice(0,5) }}
-          </span>
+          <!-- Contenedor Maestro con nuestra nueva clase flex horizontal -->
+          <div class="apple-hours-pills-container">
 
-          <!-- Checkmark miniatura de Apple que se enciende solo al activar -->
-          <i class="fa-solid fa-circle-check ms-1.5 animate__scaleIn" 
-             *ngIf="selected_segment_hour?.id === SEGMENT.id">
-          </i>
+            @for (SEGMENT of segments; track SEGMENT) {
+            @if (!SEGMENT.is_appointment) {
+
+            <!-- Píldora compacta interactiva -->
+            <div class="apple-radio-hour-pill animate__animated animate__fadeIn"
+              [class.selected-pill]="selected_segment_hour?.id === SEGMENT.id" (click)="selecSegment(SEGMENT)">
+
+              <!-- Texto de la hora en formato limpio de inicio (ej: 09:15 AM) -->
+              <span class="pill-time-text font-monospace">
+                {{ SEGMENT.format_segment?.format_hour_start || SEGMENT.hora_start || SEGMENT.hour_start?.slice(0,5) }}
+              </span>
+
+              <!-- Checkmark miniatura de Apple que se enciende solo al activar -->
+              <i class="fa-solid fa-circle-check ms-1.5 animate__scaleIn"
+                *ngIf="selected_segment_hour?.id === SEGMENT.id">
+              </i>
+            </div>
+
+            }
+            } @empty {
+            <!-- Alerta de bloque vacío adaptado al contenedor general -->
+            <div class="text-center py-4 bg-light rounded-3 text-muted small border border-dashed w-100">
+              <i class="fa-solid fa-clock-rotate-left fs-4 mb-2 d-block text-secondary"></i>
+              No hay segmentos disponibles para este bloque. Seleccione otra hora general arriba.
+            </div>
+            }
+
+          </div>
         </div>
-
-      }
-    } @empty {
-      <!-- Alerta de bloque vacío adaptado al contenedor general -->
-      <div class="text-center py-4 bg-light rounded-3 text-muted small border border-dashed w-100">
-        <i class="fa-solid fa-clock-rotate-left fs-4 mb-2 d-block text-secondary"></i>
-        No hay segmentos disponibles para este bloque. Seleccione otra hora general arriba.
-      </div>
-    }
-
-  </div>
-</div>
 
 
         <!-- ACCIONES PASO 1 -->
@@ -113,7 +135,8 @@
           <button type="button" (click)="irAlPaso(2)" class="btn btn-apple-action-primary py-3">
             Continuar <i class="fa-solid fa-chevron-right ms-2 fs-6"></i>
           </button>
-          <button type="button" class="btn btn-apple-action-secondary py-3" (click)="cancel()" data-bs-dismiss="offcanvas">
+          <button type="button" class="btn btn-apple-action-secondary py-3" (click)="cancel()"
+            data-bs-dismiss="offcanvas">
             Cancelar
           </button>
         </div>
@@ -170,31 +193,52 @@
           <span class="small fw-medium">{{ text_validation }}</span>
         </div>
 
+        @if (citaProcesadaExito && modalidad === 'online' && urlSalaTeleconsulta) {
+        <div class="alert alert-success border-success rounded-3 mt-3 text-start">
+          <h6 class="fw-bold mb-1">
+            <i class="fa fa-video-camera me-1"></i> ¡Tu Consulta Online está reservada!
+          </h6>
+          <p class="small mb-2">
+            Desde tu portal de paciente podrás entrar a la videollamada con el médico y recibir tu <strong>récipe médico
+              y presupuesto</strong> en vivo.
+          </p>
+          <div class="bg-white p-2 rounded border small mb-3 text-dark">
+            <strong>🔑 Tus datos de acceso:</strong><br>
+            Usuario: <code>{{ expressPatientForm.get('n_doc')?.value }}@klyntic.express</code> (o tu nombre)<br>
+            Contraseña: <code>{{ expressPatientForm.get('n_doc')?.value }}</code> (tu cédula)
+          </div>
+          <a [href]="urlSalaTeleconsulta" target="_blank" rel="noopener noreferrer"
+            class="btn btn-success w-100 fw-bold">
+            <i class="fa fa-external-link me-1"></i> Ir a mi Sala de Teleconsulta
+          </a>
+        </div>
+        }
+
         <!-- ACCIONES PASO 2 -->
         <div class="d-flex flex-column gap-2 mt-4">
-          
+
           <!-- 1. BOTÓN POR DEFECTO: Se muestra solo si la cita NO ha sido procesada con éxito -->
-          <button *ngIf="!citaProcesadaExito" type="button" (click)="saveExpress()" [disabled]="cargando" class="btn btn-apple-action-primary py-3">
+          <button *ngIf="!citaProcesadaExito" type="button" (click)="saveExpress()" [disabled]="cargando"
+            class="btn btn-apple-action-primary py-3">
             <span *ngIf="!cargando"><i class="fa-solid fa-circle-check me-2"></i> Confirmar y Reservar</span>
             <span *ngIf="cargando"><i class="fa-solid fa-spinner fa-spin me-2"></i> Procesando solicitud...</span>
           </button>
 
           <!-- 2. 🔥 BOTÓN EXCLUSIVO PARA INSTAGRAM/MÓVIL: Aparece de inmediato tras el guardado exitoso -->
-          <a *ngIf="citaProcesadaExito" 
-             [href]="urlWhatsAppFinal" 
-             target="_blank" 
-             rel="noopener noreferrer" 
-             class="btn py-3 d-flex align-items-center justify-content-center shadow-sm"
-             style="background-color: #25D366; border-color: #25D366; color: white; font-weight: bold; border-radius: 12px; text-decoration: none;">
+          <a *ngIf="citaProcesadaExito" [href]="urlWhatsAppFinal" target="_blank" rel="noopener noreferrer"
+            class="btn py-3 d-flex align-items-center justify-content-center shadow-sm"
+            style="background-color: #25D366; border-color: #25D366; color: white; font-weight: bold; border-radius: 12px; text-decoration: none;">
             <i class="fa-brands fa-whatsapp fa-xl me-2"></i> Enviar a WhatsApp del Médico
           </a>
 
           <!-- BOTÓN DE RETORNO: Se oculta si ya se procesó con éxito para forzar el flujo final -->
-          <button *ngIf="!citaProcesadaExito" type="button" (click)="irAlPaso(1)" class="btn btn-apple-action-secondary py-3 text-secondary">
+          <button *ngIf="!citaProcesadaExito" type="button" (click)="irAlPaso(1)"
+            class="btn btn-apple-action-secondary py-3 text-secondary">
             <i class="fa-solid fa-chevron-left me-2"></i> Volver al paso anterior
           </button>
 
-          <button *ngIf="citaProcesadaExito" type="button" (click)="cancel()" class="btn btn-apple-action-secondary py-3 text-danger">
+          <button *ngIf="citaProcesadaExito" type="button" (click)="cancel()"
+            class="btn btn-apple-action-secondary py-3 text-danger">
             <i class="fa-solid fa-rotate-left me-2"></i> Iniciar nueva reserva
           </button>
         </div>

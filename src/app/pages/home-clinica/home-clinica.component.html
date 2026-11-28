@@ -51,6 +51,13 @@
         <i class="fa-solid fa-stethoscope text-purple me-1"></i>
         {{ doctorSelected?.doctor?.speciality?.name || 'Médico Especialista' }}
       </p>
+      @if (doctorSelected?.doctor?.acepta_teleconsulta) {
+  <div class="mt-2">
+    <span class="badge bg-success-subtle text-success border border-success px-3 py-1 rounded-pill fw-semibold">
+      <i class="fa fa-video-camera me-1"></i> Consulta Online disponible
+    </span>
+  </div>
+}
 
       <div class="d-flex align-items-center gap-1">
         <span class="location-text text-muted">
@@ -77,6 +84,16 @@
         </div>
         <h2 class="h5 fw-bold mb-3">Consultas y Tarifas</h2>
         <ul class="list-unstyled mb-0">
+          @if (doctorSelected?.doctor?.acepta_teleconsulta) {
+  <li class="d-flex justify-content-between align-items-center text-success fw-semibold">
+    <span><i class="fa fa-video-camera me-1"></i> Consulta Online (Videollamada)</span>
+    <span>
+      {{ doctorSelected?.doctor?.precio_teleconsulta > 0 
+          ? (doctorSelected?.doctor?.precio_teleconsulta | currency: (doctorSelected?.doctor?.moneda || 'USD')) 
+          : 'Consultar' }}
+    </span>
+  </li>
+}
           @for (tarifa of consultorioSelected?.ConsultasyTarifasList; track tarifa) {
           <li class="d-flex justify-content-between align-items-center py-2.5 border-bottom border-light">
             <span class="text-secondary fw-medium">{{ tarifa.descripcion }}</span>

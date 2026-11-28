@@ -70,6 +70,8 @@ export class AgendarCitaComponent implements OnInit, OnChanges {
 
   public citaProcesadaExito: boolean = false;
   public urlWhatsAppFinal: string = '';
+  public modalidad: 'presencial' | 'online' = 'presencial';
+  public urlSalaTeleconsulta: string = '';
 
 
   constructor(
@@ -116,6 +118,21 @@ export class AgendarCitaComponent implements OnInit, OnChanges {
         console.warn('⚠️ Se recibió el objeto consultorio del CRM, pero el campo user_id está ausente o vacío.');
       }
     }
+  }
+
+  get doctorAceptaOnline(): boolean {
+    const doc = this.DOCTOR?.doctor || this.DOCTOR;
+    return Boolean(Number(doc?.acepta_teleconsulta));
+  }
+
+  get precioTeleconsultaDoctor(): number {
+    const doc = this.DOCTOR?.doctor || this.DOCTOR;
+    return Number(doc?.precio_teleconsulta || 0);
+  }
+
+  get monedaDoctor(): string {
+    const doc = this.DOCTOR?.doctor || this.DOCTOR;
+    return doc?.moneda || this.consultorio?.moneda || 'USD';
   }
 
   /**
@@ -256,6 +273,16 @@ export class AgendarCitaComponent implements OnInit, OnChanges {
     const esClinicaEnterprise = this.consultorio?.tipoClinica?.toLowerCase() === 'clinica';
     const specialityId = this.specialityDoctor;
 
+    const docObj = this.DOCTOR?.doctor || this.DOCTOR;
+
+    // Si eligió modalidad online y el doctor tiene precio_teleconsulta definido, usamos esa tarifa directa
+    if (this.modalidad === 'online' && docObj?.precio_teleconsulta !== null && docObj?.precio_teleconsulta !== undefined) {
+      const precioOnline = Number(docObj.precio_teleconsulta);
+      const monedaOnline = this.monedaDoctor;
+      this.enviarPayloadCita(clinicaIdFinal, precioOnline, monedaOnline);
+      return;
+    }
+
     if (esClinicaEnterprise) {
       console.log(`🏢 [saveExpress]: Modo Clínica. Consultando tarifa oficial para especialidad ID: ${specialityId}`);
 
@@ -293,20 +320,19 @@ export class AgendarCitaComponent implements OnInit, OnChanges {
   /**
    * 📦 MÉTODO AUXILIAR INTERNO (Procesa el guardado real y detona tus servicios de producción)
    */
-  private enviarPayloadCita(clinicaId: string, monto: number, moneda: string) {
-    // Construimos el objeto dataExpress utilizando los datos de tu formulario reactivo
+    private enviarPayloadCita(clinicaId: string, monto: number, moneda: string) {
     const dataExpress = {
       clinica_id: clinicaId,
-      doctor_id: this.DOCTOR?.id,
-      amount: monto,                     // 🔥 El precio dinámico condicionado (Ya no será undefined)
-      moneda: moneda,                    // 🔥 La divisa coordinada
+      doctor_id: this.DOCTOR?.id || this.DOCTOR?.doctor?.id,
+      amount: monto,
+      moneda: moneda,
+      modalidad: this.modalidad, // 👈 Enviamos 'presencial' o 'online'
       speciality_id: this.specialityDoctor,
       date_appointment: this.date_appointment,
       doctor_schedule_join_hour_id: this.selected_segment_hour.id,
       status_pay: 2,
       status: 1,
 
-      // Datos personales separados capturados de tus campos del formulario reactivo
       nombre: this.expressPatientForm.get('nombre')?.value,
       apellido: this.expressPatientForm.get('apellido')?.value,
       n_doc: this.expressPatientForm.get('n_doc')?.value,
@@ -314,15 +340,20 @@ export class AgendarCitaComponent implements OnInit, OnChanges {
       email: `${this.expressPatientForm.get('n_doc')?.value}@klyntic.express`
     };
 
-    // console.log('📦 Despachando Payload definitivo hacia la central Klyntic:', dataExpress);
-
     this.appointmentService.storeAppointmentExpress(dataExpress).subscribe({
       next: (resp: any) => {
         this.toastr.success('¡Solicitud enviada a la central con éxito!');
         this.cargando = false;
-        this.msm_success.emit(true); // Encendemos confirmación visual en el padre
+        this.msm_success.emit(true);
 
-        // 🚀 EJECUTAMOS NOTIFICACIÓN: Prepara la URL y activa el botón de WhatsApp inmediatamente
+        // Capturamos el ID de la cita creada por Laravel para armar el link de teleconsulta
+        const citaCreada = resp?.appointment || resp?.cita || resp?.data;
+        if (this.modalidad === 'online' && citaCreada?.id) {
+          this.urlSalaTeleconsulta = `https://pconsultorio.klyntic.com/app/sala-teleconsulta/{citaCreada.id}`;
+        } else {
+          this.urlSalaTeleconsulta = '';
+        }
+
         this.enviarNotificacionWhatsApp(dataExpress);
       },
       error: (err) => {
@@ -336,27 +367,25 @@ export class AgendarCitaComponent implements OnInit, OnChanges {
 
 
   private enviarNotificacionWhatsApp(data: any) {
+    const etiquetaModalidad = data.modalidad === 'online' ? '📹 Consulta Online (Videollamada)' : '🏥 Consulta Presencial';
+    const lineaEnlace = this.urlSalaTeleconsulta ? `\n🔗 *Sala Virtual:* ${this.urlSalaTeleconsulta}\n` : '';
+
     const textoPlano =
       `✨ *SOLICITUD DE CITA - KLYNTIC EXPRESS* ✨\n\n` +
       `👋 Hola, un saludo. Acabo de solicitar una cita médica desde el perfil web:\n\n` +
-      `👤 *Paciente:* ${data.name} ${data.surname}\n` +
+      `👤 *Paciente:* ${data.nombre} ${data.apellido}\n` +
       `🪪 *Cédula:* ${data.n_doc}\n` +
-      `📞 *WhatsApp:* ${data.phone}\n\n` +
+      `📞 *WhatsApp:* ${data.phone}\n` +
+      `🩺 *Modalidad:* ${etiquetaModalidad}\n\n` +
       `🗓️ *Fecha Solicitada:* ${data.date_appointment}\n` +
-      `⏰ *Estatus:* Pendiente por confirmación de disponibilidad\n\n` +
-      `🚀 _Quedo atento a su respuesta para agendar formalmente._`;
+      `⏰ *Estatus:* Pendiente por confirmación de disponibilidad\n` +
+      lineaEnlace +
+      `\n🚀 _Quedo atento a su respuesta para agendar formalmente._`;
 
     let numeroDestino = this.consultorio?.phone ? String(this.consultorio.phone).replace(/[^\d]/g, '') : '';
+    if (!numeroDestino) return;
 
-    if (!numeroDestino) {
-      console.error('❌ No se encontró número de teléfono en el consultorio.');
-      return;
-    }
-
-    // 1. Armamos la URL limpia con un solo encode
-    this.urlWhatsAppFinal = `https://wa.me/${numeroDestino}?text=${encodeURIComponent(textoPlano)}`;
-
-    // 2. 🔥 Cambiamos la propiedad a true para que el HTML alterne los botones instantáneamente
+    this.urlWhatsAppFinal = `https://wa.me{numeroDestino}?text=${encodeURIComponent(textoPlano)}`;
     this.citaProcesadaExito = true;
   }
 
@@ -367,6 +396,8 @@ export class AgendarCitaComponent implements OnInit, OnChanges {
     this.hour = null;
     this.citaProcesadaExito = false;
     this.urlWhatsAppFinal = '';
+    this.modalidad = 'presencial';
+    this.urlSalaTeleconsulta = '';
 
     // 🛡️ 2. FIX: Vaciamos el arreglo de segmentos con [] para limpiar el *ngFor del HTML instantáneamente
     this.segments = [];
